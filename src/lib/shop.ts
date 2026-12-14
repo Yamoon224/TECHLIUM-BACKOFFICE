@@ -1,6 +1,6 @@
 /**
  * Client-side access to the shop's public information (`/admin/shop`, backend Customers module): the
- * contacts, address and map point, TikTok page, delivery wording, the scrolling bar and the means of
+ * contacts, address and map point, social pages (Instagram, TikTok, Facebook), delivery wording, the scrolling bar and the means of
  * payment the storefront shows.
  */
 
@@ -22,6 +22,8 @@ export interface ShopSettings {
   latitude: number | null;
   longitude: number | null;
   tiktok_url: string | null;
+  instagram_url: string | null;
+  facebook_url: string | null;
   delivery_info: string | null;
   delivery_info_en: string | null;
   topbar_messages: TopbarMessage[];

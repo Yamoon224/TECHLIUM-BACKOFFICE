@@ -41,6 +41,8 @@ interface Draft {
   latitude: string;
   longitude: string;
   tiktok_url: string;
+  instagram_url: string;
+  facebook_url: string;
   delivery_info: string;
   delivery_info_en: string;
   topbar_messages: { fr: string; en: string }[];
@@ -57,6 +59,8 @@ function toDraft(settings: ShopSettings): Draft {
     latitude: settings.latitude === null ? "" : String(settings.latitude),
     longitude: settings.longitude === null ? "" : String(settings.longitude),
     tiktok_url: settings.tiktok_url ?? "",
+    instagram_url: settings.instagram_url ?? "",
+    facebook_url: settings.facebook_url ?? "",
     delivery_info: settings.delivery_info ?? "",
     delivery_info_en: settings.delivery_info_en ?? "",
     topbar_messages: settings.topbar_messages.map((message) => ({ fr: message.fr, en: message.en ?? "" })),
@@ -125,6 +129,8 @@ export default function ShopPage() {
         latitude,
         longitude,
         tiktok_url: draft.tiktok_url,
+        instagram_url: draft.instagram_url,
+        facebook_url: draft.facebook_url,
         delivery_info: draft.delivery_info,
         delivery_info_en: draft.delivery_info_en,
         topbar_messages: messages,
@@ -205,8 +211,14 @@ export default function ShopPage() {
             </Card>
 
             <Card title="Réseaux">
+              <Field label="Page Instagram" wide error={firstError(error, "instagram_url")}>
+                <input type="url" value={draft.instagram_url} onChange={(event) => change("instagram_url", event.target.value)} placeholder="https://www.instagram.com/..." className={FIELD_CLASS} />
+              </Field>
               <Field label="Page TikTok" wide error={firstError(error, "tiktok_url")}>
                 <input type="url" value={draft.tiktok_url} onChange={(event) => change("tiktok_url", event.target.value)} placeholder="https://www.tiktok.com/@..." className={FIELD_CLASS} />
+              </Field>
+              <Field label="Page Facebook" wide error={firstError(error, "facebook_url")}>
+                <input type="url" value={draft.facebook_url} onChange={(event) => change("facebook_url", event.target.value)} placeholder="https://www.facebook.com/..." className={FIELD_CLASS} />
               </Field>
             </Card>
 

@@ -162,6 +162,8 @@ export const PHRASES_EN: Record<string, string> = {
   "Longitude": "Longitude",
   "Réseaux": "Social",
   "Page TikTok": "TikTok page",
+  "Page Instagram": "Instagram page",
+  "Page Facebook": "Facebook page",
   "Délais, tarifs, zones : c'est ce que l'assistant répond aux questions sur la livraison. Sans texte anglais, la version française est utilisée.": "Times, costs, areas: this is what the assistant answers about delivery. Without an English text, the French one is used.",
   "Livraison (français)": "Delivery (French)",
   "Livraison (anglais)": "Delivery (English)",
