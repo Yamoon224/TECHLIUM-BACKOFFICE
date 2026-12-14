@@ -41,6 +41,11 @@ interface DataTableProps<T> {
   /** Always-visible rows under the data (totals): not sorted, paged or exported. */
   footer?: ReactNode;
   className?: string;
+  /**
+   * The rows are already one server page: no search box and no pager here (the page provides its own),
+   * every given row is shown. Sorting and exports then cover only these rows.
+   */
+  serverPaged?: boolean;
 }
 
 /**
@@ -50,7 +55,7 @@ interface DataTableProps<T> {
  * (`renderRow`); the data for sorting and exporting is the text those cells
  * show, so what is sorted and exported is exactly what the user reads.
  */
-export function DataTable<T>({ name, title, rows, headers, actionColumns = [], renderRow, footer, className = "" }: DataTableProps<T>) {
+export function DataTable<T>({ name, title, rows, headers, actionColumns = [], renderRow, footer, className = "", serverPaged = false }: DataTableProps<T>) {
   const context = useAppearance();
   const { t } = context;
   const [pageSize, setPageSize] = useState<PageSize>(10);
@@ -91,7 +96,7 @@ export function DataTable<T>({ name, title, rows, headers, actionColumns = [], r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, sort, query, context.appearance.language]);
 
-  const window = pageWindow(order.length, pageSize, page);
+  const window = pageWindow(order.length, serverPaged ? "all" : pageSize, page);
   const visible = order.slice(window.start, window.end);
 
   async function handleExport(format: ExportFormat) {
@@ -119,6 +124,7 @@ export function DataTable<T>({ name, title, rows, headers, actionColumns = [], r
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
+      {serverPaged ? null : (
       <div className="relative w-full max-w-xs">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden />
         <input
@@ -146,7 +152,8 @@ export function DataTable<T>({ name, title, rows, headers, actionColumns = [], r
           </button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label={t("table.export")}>
+      )}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label={t("table.export")}>
         <span className="mr-1 flex items-center gap-1 text-xs text-ink-soft">
           <Download className="h-3.5 w-3.5" aria-hidden /> {t("table.export")}
         </span>
@@ -217,6 +224,7 @@ export function DataTable<T>({ name, title, rows, headers, actionColumns = [], r
         </table>
       </div>
 
+      {serverPaged ? null : (
       <div className="grid items-center gap-3 border-t border-line pt-3 text-sm text-ink sm:grid-cols-3">
         <label className="flex items-center gap-2 text-ink-soft sm:justify-self-start">
           <span>{t("table.pageSize")}</span>
@@ -265,6 +273,7 @@ export function DataTable<T>({ name, title, rows, headers, actionColumns = [], r
           {order.length !== rows.length ? <span className="text-xs"> ({rows.length})</span> : null}
         </p>
       </div>
+      )}
     </div>
   );
 }

@@ -8,7 +8,8 @@ import { Dropzone } from "@/components/Dropzone";
 import { LanguageTabs } from "@/components/LanguageTabs";
 import { FormModal } from "@/components/Modal";
 import { useAppearance } from "@/components/AppearanceProvider";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BackofficeNav } from "@/components/BackofficeNav";
@@ -24,7 +25,8 @@ import {
   imageProblem,
   MAX_GALLERY_IMAGES,
   listCategories,
-  listAllProducts,
+  listProducts,
+  PRODUCT_PAGE_SIZES,
   removeProductImage,
   setProductCover,
   updateProduct,
@@ -46,12 +48,19 @@ const BUTTON_CLASS = "rounded-sm border border-line px-2 py-1 text-xs text-ink t
 type FormTarget = "new" | number | null;
 
 export default function ProductsPage() {
-  const { tr } = useAppearance();
+  const { tr, t } = useAppearance();
   const router = useRouter();
   const { status: sessionStatus, token, logout } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
+  // One server page at a time: the page is never loaded with the whole catalogue.
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState<number>(20);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [paging, setPaging] = useState({ lastPage: 1, total: 0 });
+  const latestRequest = useRef(0);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<FormTarget>(null);
@@ -60,22 +69,57 @@ export default function ProductsPage() {
   const refresh = useCallback(() => {
     if (!token) return;
 
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
 
-    Promise.all([listAllProducts(token), listCategories(token)])
-      .then(([productList, categoryList]) => {
-        setProducts(productList);
-        setCategories(categoryList);
+    listProducts(token, { page, perPage, search })
+      .then((result) => {
+        if (request !== latestRequest.current) return;
+        // A page left empty by deletions or a narrower search: back to the last page that exists.
+        if (result.data.length === 0 && page > result.meta.last_page && result.meta.last_page >= 1) {
+          setPage(result.meta.last_page);
+          return;
+        }
+        setProducts(result.data);
+        setPaging({ lastPage: Math.max(1, result.meta.last_page), total: result.meta.total });
       })
-      .catch((caught) => setError(caught instanceof CatalogError ? caught.message : tr("Produits indisponibles.")))
-      .finally(() => setLoading(false));
-  }, [token, tr]);
+      .catch((caught) => {
+        if (request === latestRequest.current) setError(caught instanceof CatalogError ? caught.message : tr("Produits indisponibles."));
+      })
+      .finally(() => {
+        if (request === latestRequest.current) setLoading(false);
+      });
+  }, [token, tr, page, perPage, search]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
+
+  // The categories fill the product form and the import: loaded once, not with every page.
+  useEffect(() => {
+    if (!token) return;
+    listCategories(token).then(setCategories).catch(() => setCategories([]));
+  }, [token]);
+
+  // The search goes to the server once the typing pauses, and starts again from the first page.
+  useEffect(() => {
+    const next = searchInput.trim();
+    if (next === search) return;
+
+    const timer = setTimeout(() => {
+      setSearch(next);
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
+
+  /** After an import: the new products are first in the list, so show the first page again. */
+  function showFirstPage() {
+    if (page === 1) refresh();
+    else setPage(1);
+  }
 
   async function handleLogout() {
     await logout();
@@ -188,7 +232,7 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        <ProductImportModal open={importing} token={token} categories={categories} onClose={() => setImporting(false)} onImported={refresh} />
+        <ProductImportModal open={importing} token={token} categories={categories} onClose={() => setImporting(false)} onImported={showFirstPage} />
 
         {error && form === null ? <p className="text-sm text-danger">{error}</p> : null}
 
@@ -226,13 +270,15 @@ export default function ProductsPage() {
                 for (const photo of photos) created = await addProductImage(token, created.id, photo);
               } catch (caught) {
                 // The product exists: it is listed, and the rest can be finished by editing it.
-                setProducts((current) => [created, ...current]);
+                setProducts((current) => [created, ...current].slice(0, perPage));
+                setPaging((current) => ({ ...current, total: current.total + 1 }));
                 setForm(created.id);
                 throw caught instanceof CatalogError
                   ? new CatalogError(tr("Produit créé, mais un élément n'a pas pu être enregistré : ") + (caught.fieldErrors?.image?.[0] ?? caught.message))
                   : new CatalogError(tr("Produit créé, mais l'envoi de la photo a échoué."));
               }
-              setProducts((current) => [created, ...current]);
+              setProducts((current) => [created, ...current].slice(0, perPage));
+              setPaging((current) => ({ ...current, total: current.total + 1 }));
               setForm(null);
             }}
             onSave={async (patch) => {
@@ -246,12 +292,34 @@ export default function ProductsPage() {
           />
         ) : null}
 
-        {loading ? (
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder={tr("Rechercher un produit (nom, marque, SKU)")}
+            aria-label={t("table.search")}
+            className="w-full rounded-sm border border-line bg-surface py-1.5 pl-8 pr-8 text-sm text-ink placeholder:text-ink-soft"
+          />
+          {searchInput ? (
+            <button
+              type="button"
+              onClick={() => setSearchInput("")}
+              aria-label={t("table.clearSearch")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+
+        {loading && products.length === 0 ? (
           <p className="text-sm text-ink-soft">{tr("Chargement…")}</p>
         ) : products.length === 0 ? (
           <p className="text-sm text-ink-soft">{tr("Aucun produit.")}</p>
         ) : view === "cards" ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -263,9 +331,10 @@ export default function ProductsPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-sm bg-surface p-4 shadow-card border-b-4 border-b-gold">
+          <div className={`overflow-x-auto rounded-sm bg-surface p-4 shadow-card border-b-4 border-b-gold ${loading ? "opacity-60" : ""}`}>
             <DataTable
               name="produits"
+              serverPaged
               rows={products}
               headers={[tr("Produit"), tr("SKU"), tr("Prix"), tr("Stock"), tr("Statut"), tr("Action")]}
               actionColumns={[5]}
@@ -323,7 +392,89 @@ export default function ProductsPage() {
             />
           </div>
         )}
+
+        {products.length > 0 || page > 1 ? (
+          <ProductsPager
+            page={page}
+            lastPage={paging.lastPage}
+            total={paging.total}
+            shown={products.length}
+            perPage={perPage}
+            disabled={loading}
+            onPage={setPage}
+            onPerPage={(size) => {
+              setPerPage(size);
+              setPage(1);
+            }}
+          />
+        ) : null}
       </main>
+    </div>
+  );
+}
+
+/** Previous / next, the page size and the count: the server sends one page at a time. */
+function ProductsPager({
+  page,
+  lastPage,
+  total,
+  shown,
+  perPage,
+  disabled,
+  onPage,
+  onPerPage,
+}: {
+  page: number;
+  lastPage: number;
+  total: number;
+  shown: number;
+  perPage: number;
+  disabled: boolean;
+  onPage: (page: number) => void;
+  onPerPage: (size: number) => void;
+}) {
+  const { t } = useAppearance();
+  const first = shown === 0 ? 0 : (page - 1) * perPage + 1;
+  const last = (page - 1) * perPage + shown;
+  const buttonClass =
+    "inline-flex items-center gap-1 rounded-sm border border-line px-2.5 py-1 transition-colors hover:border-gold disabled:cursor-not-allowed disabled:opacity-40";
+
+  return (
+    <div className="grid items-center gap-3 text-sm text-ink sm:grid-cols-3">
+      <label className="flex items-center gap-2 text-ink-soft sm:justify-self-start">
+        <span>{t("table.pageSize")}</span>
+        <SearchSelect
+          value={String(perPage)}
+          onChange={(event) => onPerPage(Number(event.target.value))}
+          className="rounded-sm border border-line bg-surface px-2 py-1 text-ink"
+        >
+          {PRODUCT_PAGE_SIZES.map((size) => (
+            <option key={size} value={String(size)}>
+              {size}
+            </option>
+          ))}
+        </SearchSelect>
+      </label>
+
+      <div className="flex items-center justify-center gap-3 sm:justify-self-center">
+        <button type="button" onClick={() => onPage(page - 1)} disabled={disabled || page <= 1} className={buttonClass}>
+          <ChevronLeft className="h-4 w-4" aria-hidden /> {t("table.previous")}
+        </button>
+        <span className="min-w-14 text-center tabular-nums" aria-label={`${t("table.page")} ${page} / ${lastPage}`}>
+          {page}/{lastPage}
+        </span>
+        <button type="button" onClick={() => onPage(page + 1)} disabled={disabled || page >= lastPage} className={buttonClass}>
+          {t("table.next")} <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+
+      <p className="text-ink-soft sm:justify-self-end">
+        {t("table.items")}{" "}
+        <span className="font-medium text-ink tabular-nums">
+          {first}-{last}
+        </span>{" "}
+        / <span className="tabular-nums">{total}</span>
+      </p>
     </div>
   );
 }

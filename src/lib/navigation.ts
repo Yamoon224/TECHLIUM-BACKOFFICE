@@ -41,6 +41,8 @@ export interface NavItem {
   ability?: string;
   /** Only the super admin sees it. */
   superAdminOnly?: boolean;
+  /** Left out of the menu and the shortcuts; the page itself still opens for an account that has the feature. */
+  hidden?: boolean;
 }
 
 export interface NavGroup {
@@ -58,10 +60,10 @@ export const STAFF_NAV: NavGroup[] = [
     label: "nav.sales",
     items: [
       { href: "/commandes", label: "nav.orders", Icon: ShoppingCart, ability: "manage-orders" },
-      { href: "/ventes-internes", label: "nav.internalSales", Icon: ShoppingBasket, ability: "manage-internal-sales" },
+      { href: "/ventes-internes", label: "nav.internalSales", Icon: ShoppingBasket, ability: "manage-internal-sales", hidden: true },
       { href: "/paiements", label: "nav.payments", Icon: Wallet, ability: "manage-payments" },
       { href: "/livraisons", label: "nav.shipping", Icon: Truck, ability: "manage-shipments" },
-      { href: "/factures", label: "nav.invoices", Icon: FileText, ability: "manage-invoices" },
+      { href: "/factures", label: "nav.invoices", Icon: FileText, ability: "manage-invoices", hidden: true },
       { href: "/retours", label: "nav.returns", Icon: Undo2, ability: "manage-returns" },
       { href: "/promotions", label: "nav.promotions", Icon: Tag, ability: "manage-promotions" },
       { href: "/annonces", label: "nav.announcements", Icon: Megaphone, ability: "manage-promotions" },
@@ -74,17 +76,17 @@ export const STAFF_NAV: NavGroup[] = [
       { href: "/bannieres", label: "nav.banners", Icon: GalleryHorizontal, ability: "manage-catalog" },
       { href: "/boutique", label: "nav.shop", Icon: MapPin, ability: "manage-catalog" },
       { href: "/produits", label: "nav.products", Icon: Package, ability: "manage-catalog" },
-      { href: "/offres", label: "nav.moderation", Icon: PackageCheck, ability: "manage-catalog" },
-      { href: "/stock", label: "nav.stock", Icon: Boxes, ability: "manage-stock" },
-      { href: "/vendeurs", label: "nav.vendors", Icon: Store, ability: "manage-vendors" },
+      { href: "/offres", label: "nav.moderation", Icon: PackageCheck, ability: "manage-catalog", hidden: true },
+      { href: "/stock", label: "nav.stock", Icon: Boxes, ability: "manage-stock", hidden: true },
+      { href: "/vendeurs", label: "nav.vendors", Icon: Store, ability: "manage-vendors", hidden: true },
     ],
   },
   {
     label: "nav.finance",
     items: [
-      { href: "/achats", label: "nav.purchases", Icon: ShoppingBag, ability: "manage-procurement" },
+      { href: "/achats", label: "nav.purchases", Icon: ShoppingBag, ability: "manage-procurement", hidden: true },
       { href: "/comptabilite", label: "nav.accounting", Icon: Calculator, ability: "manage-accounting" },
-      { href: "/reversements", label: "nav.payouts", Icon: BadgeEuro, ability: "manage-payouts" },
+      { href: "/reversements", label: "nav.payouts", Icon: BadgeEuro, ability: "manage-payouts", hidden: true },
     ],
   },
   {
@@ -119,10 +121,10 @@ export const VENDOR_NAV: NavGroup[] = [
 export const SHORTCUTS: NavItem[] = [
   { href: "/", label: "nav.dashboard", Icon: LayoutDashboard },
   { href: "/commandes", label: "nav.orders", Icon: ShoppingCart, ability: "manage-orders" },
-  { href: "/ventes-internes", label: "nav.internalSales", Icon: ShoppingBasket, ability: "manage-internal-sales" },
+  { href: "/ventes-internes", label: "nav.internalSales", Icon: ShoppingBasket, ability: "manage-internal-sales", hidden: true },
   { href: "/produits", label: "nav.products", Icon: Package, ability: "manage-catalog" },
-  { href: "/stock", label: "nav.stock", Icon: Boxes, ability: "manage-stock" },
-  { href: "/factures", label: "nav.invoices", Icon: ReceiptText, ability: "manage-invoices" },
+  { href: "/stock", label: "nav.stock", Icon: Boxes, ability: "manage-stock", hidden: true },
+  { href: "/factures", label: "nav.invoices", Icon: ReceiptText, ability: "manage-invoices", hidden: true },
 ];
 
 export const BELL_ICON = Bell;
@@ -149,7 +151,7 @@ export function navFor(roles: readonly string[], abilities?: readonly string[]):
 
   const access = { roles, abilities };
 
-  return STAFF_NAV.map((group) => ({ ...group, items: group.items.filter((item) => allowed(item, access)) })).filter((group) => group.items.length > 0);
+  return STAFF_NAV.map((group) => ({ ...group, items: group.items.filter((item) => !item.hidden && allowed(item, access)) })).filter((group) => group.items.length > 0);
 }
 
 /** Whether the top bar's notification bell is for this account: staff only, and only with the Notifications feature on. */
@@ -163,7 +165,7 @@ export function canSeeNotifications(roles: readonly string[], abilities?: readon
 export function shortcutsFor(roles: readonly string[], abilities?: readonly string[]): NavItem[] {
   if (isVendorOnly(roles)) return VENDOR_NAV[0].items;
 
-  return SHORTCUTS.filter((item) => allowed(item, { roles, abilities }));
+  return SHORTCUTS.filter((item) => !item.hidden && allowed(item, { roles, abilities }));
 }
 
 /** Whether this account is kept away from the page: a known feature page it may not use. */

@@ -161,23 +161,20 @@ export async function deleteCategory(token: string, id: number): Promise<void> {
   if (!response.ok) throw await parseError(response);
 }
 
-export async function listProducts(token: string, page = 1): Promise<Paginated<Product>> {
-  const response = await fetch(`${API_BASE_URL}/admin/products?page=${page}&per_page=50`, {
+/** Page sizes offered on the products page. */
+export const PRODUCT_PAGE_SIZES = [10, 20, 50, 100] as const;
+
+/** One page of products; `search` is matched by the server (name, brand, SKU) over the whole catalogue. */
+export async function listProducts(token: string, options: { page?: number; perPage?: number; search?: string } = {}): Promise<Paginated<Product>> {
+  const params = new URLSearchParams({ page: String(options.page ?? 1), per_page: String(options.perPage ?? 20) });
+  if (options.search?.trim()) params.set("search", options.search.trim());
+
+  const response = await fetch(`${API_BASE_URL}/admin/products?${params.toString()}`, {
     headers: authHeaders(token),
     cache: "no-store",
   });
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<Paginated<Product>>;
-}
-
-/** Every product, page after page, so the table's search and sort cover the whole catalogue. */
-export async function listAllProducts(token: string): Promise<Product[]> {
-  const first = await listProducts(token, 1);
-  const products = [...first.data];
-  for (let page = 2; page <= first.meta.last_page; page += 1) {
-    products.push(...(await listProducts(token, page)).data);
-  }
-  return products;
 }
 
 export async function createProduct(token: string, input: ProductInput): Promise<Product> {

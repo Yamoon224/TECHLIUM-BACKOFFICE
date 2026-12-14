@@ -42,9 +42,9 @@ describe("navFor with the features of an account", () => {
   const hrefs = (roles: string[], abilities?: string[]) => navFor(roles, abilities).flatMap((group) => group.items.map((item) => item.href));
 
   it("hides what the account may not use, and the sections left empty", () => {
-    const shown = hrefs(["comptable"], ["manage-payments", "manage-invoices"]);
+    const shown = hrefs(["comptable"], ["manage-payments", "manage-accounting"]);
 
-    expect(shown).toEqual(expect.arrayContaining(["/", "/paiements", "/factures"]));
+    expect(shown).toEqual(expect.arrayContaining(["/", "/paiements"]));
     expect(shown).not.toContain("/commandes");
     expect(shown).not.toContain("/audit");
     expect(navFor(["comptable"], ["manage-payments"]).map((group) => group.label)).not.toContain("nav.insight");
@@ -65,7 +65,27 @@ describe("navFor with the features of an account", () => {
   });
 
   it("filters the top-bar shortcuts the same way", () => {
-    expect(shortcutsFor(["comptable"], ["manage-invoices"]).map((item) => item.href)).toEqual(["/", "/factures"]);
+    expect(shortcutsFor(["comptable"], ["manage-orders", "manage-catalog"]).map((item) => item.href)).toEqual(["/", "/commandes", "/produits"]);
+  });
+});
+
+describe("hidden menu entries", () => {
+  const HIDDEN = ["/ventes-internes", "/factures", "/offres", "/reversements", "/stock", "/vendeurs", "/achats"];
+  const everything = STAFF_NAV.flatMap((group) => group.items.map((item) => item.ability)).filter((a): a is string => Boolean(a));
+
+  it("leaves them out of the menu and the shortcuts even for an account that has every feature", () => {
+    const menu = navFor(["administrateur"], everything).flatMap((group) => group.items.map((item) => item.href));
+    const shortcuts = shortcutsFor(["administrateur"], everything).map((item) => item.href);
+
+    for (const href of HIDDEN) {
+      expect(menu).not.toContain(href);
+      expect(shortcuts).not.toContain(href);
+    }
+  });
+
+  it("does not forbid their pages: the feature rules still decide", () => {
+    expect(isPageForbidden("/stock", { roles: ["administrateur"], abilities: everything })).toBe(false);
+    expect(isPageForbidden("/stock", { roles: ["administrateur"], abilities: [] })).toBe(true);
   });
 });
 

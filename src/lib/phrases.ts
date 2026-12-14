@@ -228,6 +228,7 @@ export const PHRASES_EN: Record<string, string> = {
   "Connectez-vous pour accéder aux produits.": "Sign in to see the products.",
   "Nouveau produit": "New product",
   "Aucun produit.": "No products.",
+  "Rechercher un produit (nom, marque, SKU)": "Search a product (name, brand, SKU)",
   "Produit": "Product",
   "SKU": "SKU",
   "Photos (": "Photos (",
