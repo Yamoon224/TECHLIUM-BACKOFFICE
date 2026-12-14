@@ -12,7 +12,7 @@ describe("navFor", () => {
   it("gives staff the whole menu, with no page listed twice", () => {
     const hrefs = navFor(["comptable"]).flatMap((group) => group.items.map((item) => item.href));
 
-    expect(hrefs).toContain("/comptabilite");
+    expect(hrefs).toContain("/paiements");
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
@@ -70,7 +70,7 @@ describe("navFor with the features of an account", () => {
 });
 
 describe("hidden menu entries", () => {
-  const HIDDEN = ["/ventes-internes", "/factures", "/offres", "/reversements", "/stock", "/vendeurs", "/achats"];
+  const HIDDEN = ["/ventes-internes", "/factures", "/offres", "/reversements", "/stock", "/vendeurs", "/achats", "/comptabilite"];
   const everything = STAFF_NAV.flatMap((group) => group.items.map((item) => item.ability)).filter((a): a is string => Boolean(a));
 
   it("leaves them out of the menu and the shortcuts even for an account that has every feature", () => {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BackofficeNav } from "@/components/BackofficeNav";
 import { Button } from "@/components/Button";
+import { LocationPicker } from "@/components/LocationPicker";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { useAuth } from "@/lib/useAuth";
 import {
@@ -199,7 +200,7 @@ export default function ShopPage() {
               </Field>
             </Card>
 
-            <Card title="Adresse et carte" help="Le point sert à la carte et à l'itinéraire. Dans Google Maps, un clic droit sur le lieu donne les deux nombres (latitude, longitude).">
+            <Card title="Adresse et carte" help="Le point sert à la carte et à l'itinéraire. Placez-le sur la carte ci-dessous, ou saisissez la latitude et la longitude à la main.">
               <Field label="Adresse" wide error={firstError(error, "address")}>
                 <input value={draft.address} onChange={(event) => change("address", event.target.value)} maxLength={255} className={FIELD_CLASS} />
               </Field>
@@ -209,6 +210,16 @@ export default function ShopPage() {
               <Field label="Longitude" error={firstError(error, "longitude")}>
                 <input inputMode="decimal" value={draft.longitude} onChange={(event) => change("longitude", event.target.value)} placeholder="-4.0021515" className={FIELD_CLASS} />
               </Field>
+              <div className="sm:col-span-2">
+                <LocationPicker
+                  latitude={parseCoordinate(draft.latitude)}
+                  longitude={parseCoordinate(draft.longitude)}
+                  onPick={({ latitude, longitude }) => {
+                    change("latitude", String(latitude));
+                    change("longitude", String(longitude));
+                  }}
+                />
+              </div>
             </Card>
 
             <Card title="Réseaux">

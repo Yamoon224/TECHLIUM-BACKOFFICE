@@ -85,7 +85,7 @@ export const STAFF_NAV: NavGroup[] = [
     label: "nav.finance",
     items: [
       { href: "/achats", label: "nav.purchases", Icon: ShoppingBag, ability: "manage-procurement", hidden: true },
-      { href: "/comptabilite", label: "nav.accounting", Icon: Calculator, ability: "manage-accounting" },
+      { href: "/comptabilite", label: "nav.accounting", Icon: Calculator, ability: "manage-accounting", hidden: true },
       { href: "/reversements", label: "nav.payouts", Icon: BadgeEuro, ability: "manage-payouts", hidden: true },
     ],
   },
