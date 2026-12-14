@@ -3,7 +3,7 @@
 import { BellRing, Check, ShoppingCart, Volume2, VolumeX, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { newOrders, playAlertSound, readSoundEnabled, saveSoundEnabled, unlockAlertSound } from "@/lib/orderAlerts";
+import { isAlertSoundReady, newOrders, playAlertSound, readSoundEnabled, saveSoundEnabled, unlockAlertSound } from "@/lib/orderAlerts";
 import { listOrders, type Order } from "@/lib/orders";
 import { useAppearance } from "./AppearanceProvider";
 
@@ -30,6 +30,10 @@ export function OrderAlerts({ token }: { token: string }) {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<Order | null>(null);
   const [soundOn, setSoundOn] = useState(true);
+  // False until the browser has allowed audio (it needs a real click or tap first).
+  const [soundReady, setSoundReady] = useState(false);
+  // A chime that could not play yet: it plays as soon as the browser allows it.
+  const pendingChime = useRef(false);
   const known = useRef<Set<string> | null>(null);
   const soundRef = useRef(true);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,14 +49,27 @@ export function OrderAlerts({ token }: { token: string }) {
   }, [soundOn]);
 
   useEffect(() => {
-    // Audio stays locked until the user has interacted with the page.
-    const unlock = () => unlockAlertSound();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("keydown", unlock, { once: true });
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
+    // Audio stays locked until the user has really interacted with the page. Several events are
+    // tried (a touch screen only counts the tap on release) and the listeners stay until the sound
+    // is allowed, so a first gesture that does not count never uses them up.
+    const events = ["pointerdown", "pointerup", "click", "touchend", "keydown"] as const;
+    const remove = () => events.forEach((name) => window.removeEventListener(name, unlock));
+
+    async function unlock() {
+      if (!(await unlockAlertSound())) return;
+
+      setSoundReady(true);
+      remove();
+      if (pendingChime.current) {
+        pendingChime.current = false;
+        void playAlertSound();
+      }
+    }
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSoundReady(isAlertSoundReady());
+    events.forEach((name) => window.addEventListener(name, unlock));
+    return remove;
   }, []);
 
   const check = useCallback(async () => {
@@ -73,20 +90,30 @@ export function OrderAlerts({ token }: { token: string }) {
       setToast(newestFirst[0]);
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
-      if (soundRef.current) void playAlertSound();
+      if (soundRef.current) {
+        void playAlertSound().then((played) => {
+          if (played) return;
+          // Still locked by the browser: play it at the next click and say so.
+          pendingChime.current = true;
+          setSoundReady(false);
+        });
+      }
     } catch {
       // a failed poll is retried on the next tick
     }
   }, [token]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void check();
-    const timer = setInterval(() => {
+    // Also while the tab is hidden: that is when the chime matters most (the browser slows the timer down, it does not stop it).
+    const timer = setInterval(() => void check(), POLL_MS);
+    const onVisible = () => {
       if (document.visibilityState === "visible") void check();
-    }, POLL_MS);
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
   }, [check]);
@@ -97,11 +124,29 @@ export function OrderAlerts({ token }: { token: string }) {
     const next = !soundOn;
     setSoundOn(next);
     saveSoundEnabled(next);
-    if (next) void playAlertSound();
+    // The click that turns the sound on is a real gesture: it unlocks the audio and plays the chime as a test.
+    if (!next) return;
+
+    void unlockAlertSound().then((ready) => {
+      if (!ready) return;
+      setSoundReady(true);
+      void playAlertSound();
+    });
   }
 
   return (
     <>
+      {soundOn && !soundReady ? (
+        <button
+          type="button"
+          onClick={() => void unlockAlertSound().then((ready) => ready && setSoundReady(true))}
+          title={tr("Cliquez pour activer le son des alertes")}
+          aria-label={tr("Cliquez pour activer le son des alertes")}
+          className="rounded-sm p-2 text-gold-bright transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+        >
+          <VolumeX className="h-5 w-5 motion-safe:animate-pulse" aria-hidden />
+        </button>
+      ) : null}
       <div className="relative">
         <button
           type="button"

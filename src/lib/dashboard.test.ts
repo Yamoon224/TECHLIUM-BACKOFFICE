@@ -1,5 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { formatValue, localized, scalePoints, shares } from "./dashboard";
+import { formatValue, localized, scalePoints, shares, withoutHiddenFeatures, type Dashboard, type DashboardSection } from "./dashboard";
+
+function section(key: string, kpiKeys: string[], tableKeys: string[] = []): DashboardSection {
+  return {
+    key,
+    ability: "x",
+    title: key,
+    title_en: key,
+    link: "/",
+    kpis: kpiKeys.map((kpiKey) => ({ key: kpiKey, label: kpiKey, label_en: kpiKey, value: 1, format: "number", tone: null })),
+    charts: [],
+    tables: tableKeys.map((tableKey) => ({ key: tableKey, title: tableKey, title_en: tableKey, columns: [], rows: [] })),
+  };
+}
+
+describe("withoutHiddenFeatures", () => {
+  const dashboard = (sections: DashboardSection[]): Dashboard => ({
+    period: { key: "30d", from: "", to: "" },
+    roles: [],
+    generated_at: "",
+    sections,
+  });
+
+  it("drops the blocks of the hidden features", () => {
+    const result = withoutHiddenFeatures(dashboard([section("orders", ["a"]), section("stock", ["a"]), section("vendors", ["a"]), section("invoices", ["a"])]));
+
+    expect(result.sections.map((s) => s.key)).toEqual(["orders"]);
+  });
+
+  it("drops the hidden figures inside a block that stays, and keeps the others", () => {
+    const result = withoutHiddenFeatures(
+      dashboard([
+        section("catalog", ["products_published", "offers_pending"], ["offers_pending_oldest"]),
+        section("alerts", ["stalled_orders", "low_stock"], ["low_stock_list"]),
+        section("finance", ["collected", "commissions", "owed_to_vendors"]),
+      ]),
+    );
+
+    expect(result.sections[0].kpis.map((k) => k.key)).toEqual(["products_published"]);
+    expect(result.sections[0].tables).toEqual([]);
+    expect(result.sections[1].kpis.map((k) => k.key)).toEqual(["stalled_orders"]);
+    expect(result.sections[2].kpis.map((k) => k.key)).toEqual(["collected"]);
+  });
+
+  it("drops a block left with nothing", () => {
+    expect(withoutHiddenFeatures(dashboard([section("alerts", ["low_stock"], ["low_stock_list"])])).sections).toEqual([]);
+  });
+});
 
 describe("formatValue", () => {
   it("formats amounts, percentages and counts", () => {

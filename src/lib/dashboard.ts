@@ -68,13 +68,49 @@ export interface Dashboard {
 
 export class DashboardError extends Error {}
 
+/**
+ * Blocks of the features left out of the menu (see `hidden` in navigation.ts): they are not shown on
+ * the home page either. Remove a key here to show its block again.
+ */
+export const HIDDEN_SECTIONS: readonly string[] = ["internal-sales", "invoices", "stock", "procurement", "accounting", "payouts", "vendors"];
+
+/**
+ * Figures of a hidden feature that sit inside a block that stays (offers to moderate in the catalogue,
+ * low stock in the alerts, commissions and vendor debt in the finance block), by block then widget key.
+ */
+export const HIDDEN_WIDGETS: Readonly<Record<string, readonly string[]>> = {
+  catalog: ["offers_pending", "offers_pending_oldest"],
+  alerts: ["low_stock", "low_stock_list"],
+  finance: ["commissions", "owed_to_vendors"],
+};
+
+/** The dashboard without the blocks and figures of the hidden features; a block left empty goes too. */
+export function withoutHiddenFeatures(dashboard: Dashboard): Dashboard {
+  const sections = dashboard.sections
+    .filter((section) => !HIDDEN_SECTIONS.includes(section.key))
+    .map((section) => {
+      const hidden = HIDDEN_WIDGETS[section.key];
+      if (!hidden) return section;
+
+      return {
+        ...section,
+        kpis: section.kpis.filter((kpi) => !hidden.includes(kpi.key)),
+        charts: section.charts.filter((chart) => !hidden.includes(chart.key)),
+        tables: section.tables.filter((table) => !hidden.includes(table.key)),
+      };
+    })
+    .filter((section) => section.error || section.kpis.length + section.charts.length + section.tables.length > 0);
+
+  return { ...dashboard, sections };
+}
+
 export async function fetchDashboard(token: string, period: DashboardPeriod): Promise<Dashboard> {
   const response = await fetch(`${API_BASE_URL}/admin/dashboard?period=${period}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store",
   });
   if (!response.ok) throw new DashboardError(`Erreur inattendue (${response.status}).`);
-  return response.json() as Promise<Dashboard>;
+  return withoutHiddenFeatures((await response.json()) as Dashboard);
 }
 
 /** The French or English wording of a bilingual field. */

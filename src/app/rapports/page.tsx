@@ -33,6 +33,12 @@ import {
 
 const xof = (amount: number) => formatMoney({ amount, currency: "XOF" });
 
+/**
+ * The figures of the features left out of the menu are left out of the report for now: vendors (sales per
+ * vendor, commissions, payouts), stock (low-stock alerts) and the margin, which comes from purchases.
+ */
+const SHOW_HIDDEN_FEATURE_FIGURES = false;
+
 const METHOD_LABEL: Record<string, string> = { cod: "Paiement à la livraison", mobile_money: "Mobile money" };
 
 export default function ReportsPage() {
@@ -60,7 +66,7 @@ export default function ReportsPage() {
     if (!token || !period) return;
     let cancelled = false;
 
-    Promise.all([getDashboard(token, period), getSalesBySeller(token, period)])
+    Promise.all([getDashboard(token, period), SHOW_HIDDEN_FEATURE_FIGURES ? getSalesBySeller(token, period) : Promise.resolve<SellerSales[]>([])])
       .then(([dash, sellerRows]) => {
         if (cancelled) return;
         setDashboard(dash);
@@ -163,7 +169,7 @@ export default function ReportsPage() {
         ) : (
           <Report dashboard={dashboard} sellers={sellers} />
         )}
-        {period ? <MarginSection token={token} period={period} /> : null}
+        {SHOW_HIDDEN_FEATURE_FIGURES && period ? <MarginSection token={token} period={period} /> : null}
       </main>
     </div>
   );
@@ -184,7 +190,7 @@ function Report({ dashboard, sellers }: { dashboard: Dashboard; sellers: SellerS
         </dl>
       </section>
 
-      {alerts.stalled_orders > 0 || alerts.low_stock_count > 0 ? (
+      {alerts.stalled_orders > 0 || (SHOW_HIDDEN_FEATURE_FIGURES && alerts.low_stock_count > 0) ? (
         <section
           aria-label={tr("Alertes")}
           className="flex flex-col gap-2 rounded-sm border border-gold-deep p-4 text-sm"
@@ -195,7 +201,7 @@ function Report({ dashboard, sellers }: { dashboard: Dashboard; sellers: SellerS
               {alerts.stalled_orders} {tr("commande(s) en attente ou confirmée(s) depuis plus de quelques jours.")}
             </p>
           ) : null}
-          {alerts.low_stock_count > 0 ? (
+          {SHOW_HIDDEN_FEATURE_FIGURES && alerts.low_stock_count > 0 ? (
             <>
               <p className="text-ink">
                 {alerts.low_stock_count} {tr("offre(s) en stock bas ou en rupture :")}
@@ -264,9 +270,13 @@ function Report({ dashboard, sellers }: { dashboard: Dashboard; sellers: SellerS
               />
             ))}
             <Row label={tr("Remboursé aux clients")} value={xof(finance.refunded)} />
-            <Row label={tr("Commissions")} value={xof(finance.commissions)} />
-            <Row label={tr("Reversé aux vendeurs")} value={xof(finance.paid_to_vendors)} />
-            <Row label={tr("Restant dû aux vendeurs")} value={xof(finance.owed_to_vendors)} />
+            {SHOW_HIDDEN_FEATURE_FIGURES ? (
+              <>
+                <Row label={tr("Commissions")} value={xof(finance.commissions)} />
+                <Row label={tr("Reversé aux vendeurs")} value={xof(finance.paid_to_vendors)} />
+                <Row label={tr("Restant dû aux vendeurs")} value={xof(finance.owed_to_vendors)} />
+              </>
+            ) : null}
           </dl>
         </section>
 
@@ -287,28 +297,30 @@ function Report({ dashboard, sellers }: { dashboard: Dashboard; sellers: SellerS
         </section>
       </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="section-title font-display text-lg text-ink">{tr("Ventes par vendeur")}</h2>
-        {sellers.length === 0 ? (
-          <p className="text-sm text-ink-soft">{tr("Aucune vente sur la période.")}</p>
-        ) : (
-          <DataTable
-            name="ventes-par-vendeur"
-            title={tr("Ventes par vendeur")}
-            rows={sellers}
-            headers={[tr("Vendeur"), tr("Commandes"), tr("Chiffre d'affaires")]}
-            renderRow={(seller) => (
-              <tr key={seller.vendor_id ?? "own"} className="border-b border-line">
-                <td className="py-2 text-ink">{seller.seller}</td>
-                <td className="py-2 text-right text-ink-soft">
-                  {seller.orders} {tr("cmd")}
-                </td>
-                <td className="py-2 text-right text-ink">{xof(seller.revenue)}</td>
-              </tr>
-            )}
-          />
-        )}
-      </section>
+      {SHOW_HIDDEN_FEATURE_FIGURES ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="section-title font-display text-lg text-ink">{tr("Ventes par vendeur")}</h2>
+          {sellers.length === 0 ? (
+            <p className="text-sm text-ink-soft">{tr("Aucune vente sur la période.")}</p>
+          ) : (
+            <DataTable
+              name="ventes-par-vendeur"
+              title={tr("Ventes par vendeur")}
+              rows={sellers}
+              headers={[tr("Vendeur"), tr("Commandes"), tr("Chiffre d'affaires")]}
+              renderRow={(seller) => (
+                <tr key={seller.vendor_id ?? "own"} className="border-b border-line">
+                  <td className="py-2 text-ink">{seller.seller}</td>
+                  <td className="py-2 text-right text-ink-soft">
+                    {seller.orders} {tr("cmd")}
+                  </td>
+                  <td className="py-2 text-right text-ink">{xof(seller.revenue)}</td>
+                </tr>
+              )}
+            />
+          )}
+        </section>
+      ) : null}
 
       <p className="text-xs text-ink-soft">
         {tr("Montants en F CFA. Le chiffre d'affaires compte les commandes non annulées, TVA comprise.")}

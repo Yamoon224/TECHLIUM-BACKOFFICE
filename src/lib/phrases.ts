@@ -445,6 +445,7 @@ export const PHRASES_EN: Record<string, string> = {
   "Inactive": "Inactive",
   "Nouvelles commandes": "New orders",
   "Nouvelle commande reçue": "New order received",
+  "Cliquez pour activer le son des alertes": "Click to turn on the alert sound",
   "Couper le son": "Mute sound",
   "Activer le son": "Enable sound",
   "Tout marquer comme lu": "Mark all as read",

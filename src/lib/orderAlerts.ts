@@ -38,22 +38,44 @@ function audioContext(): AudioContext | null {
   return context;
 }
 
-/** Browsers keep audio locked until the page has had a click or key press: call this from one. */
-export function unlockAlertSound(): void {
-  void audioContext()?.resume().catch(() => undefined);
+/** Whether the browser lets the chime play right now (it does not before the first real click or tap). */
+export function isAlertSoundReady(): boolean {
+  return context?.state === "running";
 }
 
-/** A short two-note chime, played twice so it is noticed from across the room. */
-export async function playAlertSound(): Promise<void> {
+/**
+ * Browsers keep audio locked until the page has had a real click, tap or key press: call this from
+ * one. A silent sound is played too, because iOS Safari only unlocks once something has been played
+ * inside the gesture. Resolves to whether the sound is now allowed.
+ */
+export async function unlockAlertSound(): Promise<boolean> {
   const audio = audioContext();
-  if (!audio) return;
+  if (!audio) return false;
+
+  try {
+    if (audio.state === "suspended") await audio.resume();
+    const source = audio.createBufferSource();
+    source.buffer = audio.createBuffer(1, 1, 22050);
+    source.connect(audio.destination);
+    source.start(0);
+  } catch {
+    return false;
+  }
+
+  return audio.state === "running";
+}
+
+/** A short two-note chime, played twice so it is noticed from across the room. Resolves to whether it could play. */
+export async function playAlertSound(): Promise<boolean> {
+  const audio = audioContext();
+  if (!audio) return false;
 
   try {
     if (audio.state === "suspended") await audio.resume();
   } catch {
-    return;
+    return false;
   }
-  if (audio.state !== "running") return;
+  if (audio.state !== "running") return false;
 
   const notes: [number, number][] = [
     [880, 0],
@@ -74,4 +96,6 @@ export async function playAlertSound(): Promise<void> {
     oscillator.start(start);
     oscillator.stop(start + 0.35);
   }
+
+  return true;
 }
