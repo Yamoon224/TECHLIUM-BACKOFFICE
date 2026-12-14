@@ -165,7 +165,7 @@ export default function ShopPage() {
     <div className="flex flex-1 flex-col">
       <BackofficeNav onLogout={handleLogout} roles={user?.roles} />
 
-      <main className="flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8">
+      <main className="flex w-full flex-1 flex-col gap-6 px-4 py-8">
         <div>
           <h1 className="page-title font-display text-2xl font-semibold text-ink">{tr("Boutique")}</h1>
           <p className="text-sm text-ink-soft">
@@ -177,7 +177,8 @@ export default function ShopPage() {
           <p className="text-sm text-ink-soft">{error ? error.message : tr("Chargement…")}</p>
         ) : (
           <form
-            className="flex flex-col gap-6"
+            // One column on small screens, two side by side from xl: no empty band on the right.
+            className="grid items-stretch gap-6 xl:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSave();
@@ -220,6 +221,26 @@ export default function ShopPage() {
               <Field label="Page Facebook" wide error={firstError(error, "facebook_url")}>
                 <input type="url" value={draft.facebook_url} onChange={(event) => change("facebook_url", event.target.value)} placeholder="https://www.facebook.com/..." className={FIELD_CLASS} />
               </Field>
+            </Card>
+
+            <Card title="Paiements acceptés" help="Les moyens affichés dans le pied de page. Cochez ceux que vous acceptez vraiment.">
+              <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
+                {settings.available_payment_methods.map((method) => (
+                  <label key={method} className="flex items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      checked={draft.payment_methods.includes(method)}
+                      onChange={(event) =>
+                        change(
+                          "payment_methods",
+                          event.target.checked ? [...draft.payment_methods, method] : draft.payment_methods.filter((m) => m !== method),
+                        )
+                      }
+                    />
+                    {PAYMENT_LABEL[method]}
+                  </label>
+                ))}
+              </div>
             </Card>
 
             <Card title="Livraison" help="Délais, tarifs, zones : c'est ce que l'assistant répond aux questions sur la livraison. Sans texte anglais, la version française est utilisée.">
@@ -274,27 +295,7 @@ export default function ShopPage() {
               </div>
             </Card>
 
-            <Card title="Paiements acceptés" help="Les moyens affichés dans le pied de page. Cochez ceux que vous acceptez vraiment.">
-              <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
-                {settings.available_payment_methods.map((method) => (
-                  <label key={method} className="flex items-center gap-2 text-sm text-ink">
-                    <input
-                      type="checkbox"
-                      checked={draft.payment_methods.includes(method)}
-                      onChange={(event) =>
-                        change(
-                          "payment_methods",
-                          event.target.checked ? [...draft.payment_methods, method] : draft.payment_methods.filter((m) => m !== method),
-                        )
-                      }
-                    />
-                    {PAYMENT_LABEL[method]}
-                  </label>
-                ))}
-              </div>
-            </Card>
-
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 xl:col-span-2">
               <Button type="submit" disabled={saving}>
                 {saving ? tr("Enregistrement…") : tr("Enregistrer")}
               </Button>
