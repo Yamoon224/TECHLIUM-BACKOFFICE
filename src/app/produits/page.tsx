@@ -9,7 +9,7 @@ import { LanguageTabs } from "@/components/LanguageTabs";
 import { FormModal } from "@/components/Modal";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BackofficeNav } from "@/components/BackofficeNav";
@@ -433,7 +433,7 @@ export default function ProductsPage() {
   );
 }
 
-/** Previous / next, the page size and the count: the server sends one page at a time. */
+/** First / previous / next / last, a page to jump to, the page size and the count: the server sends one page at a time. */
 function ProductsPager({
   page,
   lastPage,
@@ -476,15 +476,20 @@ function ProductsPager({
         </SearchSelect>
       </label>
 
-      <div className="flex items-center justify-center gap-3 sm:justify-self-center">
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-self-center">
+        <button type="button" onClick={() => onPage(1)} disabled={disabled || page <= 1} aria-label={t("table.first")} title={t("table.first")} className={buttonClass}>
+          <ChevronsLeft className="h-4 w-4" aria-hidden />
+        </button>
         <button type="button" onClick={() => onPage(page - 1)} disabled={disabled || page <= 1} className={buttonClass}>
           <ChevronLeft className="h-4 w-4" aria-hidden /> {t("table.previous")}
         </button>
-        <span className="min-w-14 text-center tabular-nums" aria-label={`${t("table.page")} ${page} / ${lastPage}`}>
-          {page}/{lastPage}
-        </span>
+        {/* Keyed by the page: the field shows the new number after any other move. */}
+        <PageJump key={page} page={page} lastPage={lastPage} onPage={onPage} />
         <button type="button" onClick={() => onPage(page + 1)} disabled={disabled || page >= lastPage} className={buttonClass}>
           {t("table.next")} <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+        <button type="button" onClick={() => onPage(lastPage)} disabled={disabled || page >= lastPage} aria-label={t("table.last")} title={t("table.last")} className={buttonClass}>
+          <ChevronsRight className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
@@ -496,6 +501,42 @@ function ProductsPager({
         / <span className="tabular-nums">{total}</span>
       </p>
     </div>
+  );
+}
+
+/** The current page, editable: Enter (or leaving the field) goes to the typed page, kept within 1..lastPage. */
+function PageJump({ page, lastPage, onPage }: { page: number; lastPage: number; onPage: (page: number) => void }) {
+  const { t } = useAppearance();
+  const [draft, setDraft] = useState(String(page));
+
+  function go() {
+    const typed = Number.parseInt(draft, 10);
+    const target = Number.isNaN(typed) ? page : Math.min(Math.max(typed, 1), lastPage);
+    setDraft(String(target));
+    if (target !== page) onPage(target);
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        go();
+      }}
+      className="flex items-center gap-1 tabular-nums"
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
+        onFocus={(event) => event.target.select()}
+        onBlur={go}
+        aria-label={t("table.goTo")}
+        title={t("table.goTo")}
+        className="w-14 rounded-sm border border-line bg-surface px-1 py-1 text-center text-ink focus:border-gold focus:outline-none"
+      />
+      <span>/ {lastPage}</span>
+    </form>
   );
 }
 
