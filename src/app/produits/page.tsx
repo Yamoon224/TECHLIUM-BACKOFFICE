@@ -22,6 +22,7 @@ import {
   addProductImage,
   archiveProduct,
   createProduct,
+  deleteProduct,
   imageProblem,
   MAX_GALLERY_IMAGES,
   listCategories,
@@ -43,6 +44,7 @@ const STATUS_LABEL: Record<Product["status"], string> = {
 
 const FIELD_CLASS = "rounded-sm border border-line bg-surface px-3 text-sm text-ink focus:border-gold focus:outline-none";
 const BUTTON_CLASS = "rounded-sm border border-line px-2 py-1 text-xs text-ink transition-colors hover:border-gold";
+const DANGER_BUTTON_CLASS = "rounded-sm border border-line px-2 py-1 text-xs text-danger transition-colors hover:border-danger";
 
 /** The product form is open for a new product ("new"), for one being edited (its id), or closed. */
 type FormTarget = "new" | number | null;
@@ -200,6 +202,20 @@ export default function ProductsPage() {
     }
   }
 
+  async function handleDelete(product: Product) {
+    if (!token) return;
+    const question = tr("Supprimer définitivement ce produit et ses photos ? Cette action est irréversible.");
+    if (!window.confirm(`${product.brand} ${product.name}\n\n${question}`)) return;
+    setError(null);
+    try {
+      await deleteProduct(token, product.id);
+      // The page is read again: the next product moves up into the free place.
+      refresh();
+    } catch (caught) {
+      setError(caught instanceof CatalogError ? caught.message : tr("Suppression impossible."));
+    }
+  }
+
   if (sessionStatus === "checking") {
     return <p className="px-4 py-16 text-center text-sm text-ink-soft">{tr("Vérification de la session…")}</p>;
   }
@@ -327,6 +343,7 @@ export default function ProductsPage() {
                 onEdit={() => openForm(product.id)}
                 onToggle={() => handleToggle(product)}
                 onArchive={() => handleArchive(product.id)}
+                onDelete={() => handleDelete(product)}
               />
             ))}
           </div>
@@ -380,11 +397,14 @@ export default function ProductsPage() {
                         <button
                           type="button"
                           onClick={() => handleArchive(product.id)}
-                          className="rounded-sm border border-line px-2 py-1 text-xs text-danger transition-colors hover:border-danger"
+                          className={DANGER_BUTTON_CLASS}
                         >
                           <ActionLabel text={tr("Archiver")} />
                         </button>
                       ) : null}
+                      <button type="button" onClick={() => handleDelete(product)} className={DANGER_BUTTON_CLASS}>
+                        <ActionLabel text={tr("Supprimer")} />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -479,7 +499,19 @@ function ProductsPager({
   );
 }
 
-function ProductCard({ product, onEdit, onToggle, onArchive }: { product: Product; onEdit: () => void; onToggle: () => void; onArchive: () => void }) {
+function ProductCard({
+  product,
+  onEdit,
+  onToggle,
+  onArchive,
+  onDelete,
+}: {
+  product: Product;
+  onEdit: () => void;
+  onToggle: () => void;
+  onArchive: () => void;
+  onDelete: () => void;
+}) {
   const { tr } = useAppearance();
 
   return (
@@ -526,11 +558,14 @@ function ProductCard({ product, onEdit, onToggle, onArchive }: { product: Produc
           <button
             type="button"
             onClick={onArchive}
-            className="rounded-sm border border-line px-2 py-1 text-xs text-danger transition-colors hover:border-danger"
+            className={DANGER_BUTTON_CLASS}
           >
             <ActionLabel text={tr("Archiver")} />
           </button>
         ) : null}
+        <button type="button" onClick={onDelete} className={DANGER_BUTTON_CLASS}>
+          <ActionLabel text={tr("Supprimer")} />
+        </button>
       </div>
     </article>
   );

@@ -206,6 +206,15 @@ export async function archiveProduct(token: string, id: number): Promise<Product
   return response.json() as Promise<Product>;
 }
 
+/** Deletes the product and its photo files for good; unlike archiving, nothing can bring it back. */
+export async function deleteProduct(token: string, id: number): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/admin/products/${id}/permanent`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+  if (!response.ok) throw await parseError(response);
+}
+
 export interface ModeratedOffer {
   id: number;
   vendor_id: number | null;

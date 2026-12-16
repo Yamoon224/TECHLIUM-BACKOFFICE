@@ -229,6 +229,7 @@ export const PHRASES_EN: Record<string, string> = {
   "Changement de couverture impossible.": "Could not change the cover.",
   "Suppression de la photo impossible.": "Could not delete the photo.",
   "Archivage impossible.": "Could not archive it.",
+  "Supprimer définitivement ce produit et ses photos ? Cette action est irréversible.": "Permanently delete this product and its photos? This cannot be undone.",
   "Connectez-vous pour accéder aux produits.": "Sign in to see the products.",
   "Nouveau produit": "New product",
   "Aucun produit.": "No products.",
